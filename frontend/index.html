@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+<<<<<<< HEAD
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -21,4 +22,290 @@
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
+=======
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>North Star - Unbiased News Analysis</title>
+  <meta name="description" content="Your guide to unbiased news. Analyze media bias across top stories and stay informed with balanced perspectives.">
+  
+  <!-- Fonts -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Space+Grotesk:wght@300;400;500;600;700&display=swap">
+  
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --background: 210 25% 32%;
+      --foreground: 210 20% 95%;
+      --secondary: 210 20% 45%;
+      --border: 210 20% 50%;
+      --card: 210 20% 38%;
+    }
+
+    body {
+      font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 100vh;
+      padding: 4rem 1.5rem;
+    }
+
+    h1, h2 {
+      font-family: 'DM Serif Display', Georgia, serif;
+      letter-spacing: 0.01em;
+    }
+
+    .container {
+      max-width: 72rem;
+      margin: 0 auto;
+    }
+
+    /* Header Styles */
+    header {
+      text-align: center;
+      margin-bottom: 5rem;
+      animation: fadeIn 0.6s ease-out;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 2rem;
+    }
+
+    .logo svg {
+      width: 3.5rem;
+      height: 3.5rem;
+      fill: hsl(var(--foreground));
+      transition: transform 0.5s ease;
+    }
+
+    .logo:hover svg {
+      transform: rotate(180deg);
+    }
+
+    h1 {
+      font-size: clamp(3rem, 8vw, 7rem);
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 3rem;
+      letter-spacing: 0.02em;
+    }
+
+    .divider {
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(to right, transparent, hsl(var(--border)), transparent);
+      margin-bottom: 2.5rem;
+    }
+
+    /* Navigation */
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 1rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .category-btn {
+      padding: 1rem 2.25rem;
+      background-color: hsla(var(--secondary), 0.4);
+      color: hsl(var(--foreground));
+      border: none;
+      border-radius: 9999px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      animation: fadeIn 0.6s ease-out;
+      animation-fill-mode: both;
+    }
+
+    .category-btn:nth-child(1) { animation-delay: 0s; }
+    .category-btn:nth-child(2) { animation-delay: 0.1s; }
+    .category-btn:nth-child(3) { animation-delay: 0.2s; }
+    .category-btn:nth-child(4) { animation-delay: 0.3s; }
+    .category-btn:nth-child(5) { animation-delay: 0.4s; }
+
+    .category-btn:hover {
+      background-color: hsla(var(--secondary), 0.7);
+      transform: scale(1.05);
+      box-shadow: 0 10px 25px hsla(var(--secondary), 0.2);
+    }
+
+    /* Stories Section */
+    .stories-section {
+      max-width: 42rem;
+      animation: slideUp 0.8s ease-out;
+    }
+
+    .stories-card {
+      background-color: hsla(var(--card), 0.2);
+      backdrop-filter: blur(12px);
+      border-radius: 2rem;
+      padding: 3.5rem;
+      border: 1px solid hsla(var(--border), 0.3);
+      box-shadow: 0 25px 50px hsla(var(--background), 0.5);
+    }
+
+    h2 {
+      font-size: clamp(2.5rem, 5vw, 3.75rem);
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 4rem;
+      line-height: 1.2;
+    }
+
+    .stories-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2.5rem;
+    }
+
+    .story {
+      border-left: 3px solid hsla(var(--foreground), 0.3);
+      padding-left: 2rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      animation: fadeIn 0.6s ease-out;
+      animation-fill-mode: both;
+    }
+
+    .story:nth-child(1) { animation-delay: 0.8s; }
+    .story:nth-child(2) { animation-delay: 0.95s; }
+    .story:nth-child(3) { animation-delay: 1.1s; }
+
+    .story:hover {
+      border-left-color: hsla(var(--foreground), 0.6);
+    }
+
+    .story-number {
+      font-size: 3rem;
+      font-weight: 700;
+      color: hsla(var(--foreground), 0.7);
+      margin-bottom: 0.75rem;
+      transition: color 0.3s ease;
+    }
+
+    .story:hover .story-number {
+      color: hsla(var(--foreground), 0.9);
+    }
+
+    .story-title {
+      font-size: 1.25rem;
+      font-weight: 400;
+      letter-spacing: 0.025em;
+      line-height: 1.6;
+      transition: transform 0.3s ease;
+    }
+
+    .story:hover .story-title {
+      transform: translateX(0.5rem);
+    }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes slideUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      body {
+        padding: 2rem 1rem;
+      }
+
+      .stories-card {
+        padding: 2rem;
+      }
+
+      h2 {
+        margin-bottom: 2.5rem;
+      }
+
+      .story {
+        padding-left: 1.5rem;
+      }
+
+      .story-number {
+        font-size: 2.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+      </div>
+      <h1>NORTH STAR</h1>
+      
+      <div class="divider"></div>
+      
+      <nav>
+        <button class="category-btn">WORLD</button>
+        <button class="category-btn">SCIENCE</button>
+        <button class="category-btn">SPORTS</button>
+        <button class="category-btn">U.S.</button>
+        <button class="category-btn">TECH</button>
+      </nav>
+      
+      <div class="divider"></div>
+    </header>
+
+    <!-- Stories Section -->
+    <section class="stories-section">
+      <div class="stories-card">
+        <h2>TODAY'S TOP<br>STORIES</h2>
+        
+        <div class="stories-list">
+          <article class="story">
+            <div class="story-number">1</div>
+            <h3 class="story-title">THIS IS A COOL ARTICLE TITLE</h3>
+          </article>
+          
+          <article class="story">
+            <div class="story-number">2</div>
+            <h3 class="story-title">THIS IS ANOTHER COOL ARTICLE TITLE</h3>
+          </article>
+          
+          <article class="story">
+            <div class="story-number">3</div>
+            <h3 class="story-title">THIS IS A THIRD COOL ARTICLE TITLE</h3>
+          </article>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+>>>>>>> e68a8caaac1660bb78ac3304ed1fb3a83783861e
 </html>
