@@ -7,7 +7,7 @@ def scrape_top_5_stories():
     Scrapes the top 5 trending news headlines from Bing News.
     
     Returns:
-        list: A list of dictionaries, where each dict has a 'title' and 'url'.
+        list: A list of strings (the headlines).
               Returns an empty list if scraping fails.
     """
     
@@ -46,24 +46,11 @@ def scrape_top_5_stories():
             print("Could not find any headlines. The website's HTML may have changed.")
             return []
 
-        # 4. Extract the text and URL from each headline
+        # 4. Extract the text from each headline
         story_data = []
         for i, tag in enumerate(headline_tags):
             title = tag.get_text(strip=True)
-            href = tag['href']
-            
-            # Make sure the URL is absolute
-            if href.startswith('/'):
-                # if it's a relative path, add the base URL
-                url = 'https://www.bing.com' + href
-            else:
-                # it's already an absolute URL
-                url = href
-                
-            story_data.append({
-                'title': title,
-                'url': url
-            })
+            story_data.append(title)
 
         return story_data
 
@@ -80,8 +67,9 @@ if __name__ == "__main__":
     
     if top_stories:
         print("\n--- Top 5 Trending Headlines Found ---")
-        # Pretty-print the JSON-like output
-        print(json.dumps(top_stories, indent=2))
+        # Print each title on a new line
+        for i, title in enumerate(top_stories):
+            print(f"{i+1}: {title}")
     else:
         print("\n--- No stories found. ---")
 
