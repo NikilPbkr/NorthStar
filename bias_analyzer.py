@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
 from langchain_core.output_parsers import StrOutputParser
-from langchain_core.pydantic_v1 import BaseModel, Field, validator
+from pydantic import BaseModel, Field, validator
 from langchain_core.output_parsers import PydanticOutputParser
 
 # --- Load Environment Variables ---
@@ -200,19 +200,54 @@ def analyze_urls(urls: List[str]) -> Dict[str, Any]:
 
 # --- Example of how to run this file ---
 if __name__ == "__main__":
-    # Example URLs (replace with real, current news)
-    # Using placeholder URLs as I can't browse for new ones.
-    test_urls = [
-        "https://www.foxnews.com/politics/biden-border-policy-sparks-debate", # Fictional URL
-        "https://www.msnbc.com/politics/biden-immigration-plan-draws-praise", # Fictional URL
-        "https://www.apnews.com/article/biden-announces-border-measures", # Fictional URL
-        "https://www.wsj.com/articles/new-border-rules-economic-impact" # Fictional URL
-    ]
+    print("--- NorthStar Bias Analyzer (Terminal Mode) ---")
+    print("Enter at least 2 article URLs on the same topic to analyze.")
+    print("Press [Enter] with no URL to finish and start analysis.")
     
-    # This will fail because the URLs are fake, but it shows how to call it.
-    print("--- Starting local test run... ---")
-    # In a real test, use 4 real URLs for the same story.
-    # results = analyze_urls(test_urls)
-    # print(json.dumps(results, indent=2))
-    print("Local test run complete (Note: will fail with fictional URLs).")
-    print("This 'analyzer.py' file is now ready to be imported by 'api.py'.")
+    urls = []
+    while True:
+        url = input(f"Article URL {len(urls) + 1}: ").strip()
+        if not url:
+            break
+        urls.append(url)
+        
+    if len(urls) < 2:
+        print("Analysis cancelled. You must provide at least two URLs.")
+    else:
+        print(f"\n--- Analyzing {len(urls)} URLs... ---")
+        # Run the main analysis function
+        results = analyze_urls(urls)
+        
+        # --- Pretty-print the results ---
+        
+        print("\n" + "="*50)
+        print("    UNBIASED SUMMARY")
+        print("="*50)
+        if "unbiased_summary" in results:
+            # Print the summary with wrapped text for readability
+            from textwrap import wrap
+            summary_lines = wrap(results["unbiased_summary"], 80)
+            for line in summary_lines:
+                print(line)
+        else:
+            print(f"Error: {results.get('error', 'Could not generate summary.')}")
+
+        print("\n" + "="*50)
+        print("    INDIVIDUAL ARTICLE BIAS REPORTS")
+        print("="*50)
+        if "individual_reports" in results and results["individual_reports"]:
+            for report in results["individual_reports"]:
+                print(f"\n--- Report for: {report['url']} ---")
+                print(f"    Bias:  {report['bias_label']} (Score: {report['score']})")
+                
+                # Wrap justification text
+                from textwrap import wrap
+                justification_lines = wrap(report['justification'], 75)
+                print(f"    Justification: {justification_lines[0]}")
+                for line in justification_lines[1:]:
+                    print(f"                   {line}")
+        else:
+             print("No individual reports were generated.")
+        
+        print("\n--- Analysis Complete ---")
+
