@@ -4,9 +4,13 @@ Makes one optimized call with maximum page size to get as many articles as possi
 """
 
 import json
+import os
+from dotenv import load_dotenv
 import requests
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
+
+load_dotenv()
 
 def get_past_week_news(api_key, keyphrase):
     """
@@ -109,7 +113,7 @@ def extract_urls(data):
 # ----------------------------------- MAIN ----------------------------------------
 
 def get_urls(keyphrase):
-    API_KEY = "442f4e1e47a54bccbefc32dd4db8e67a"
+    API_KEY = os.getenv("SHIRISH_API_KEY")
 
     # Get the data with single call
     data = get_past_week_news(API_KEY, keyphrase)
