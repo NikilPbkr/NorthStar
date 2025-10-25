@@ -3,6 +3,16 @@ from typing import List
 from newspaper import Article
 from check_relevance import check_relevance
 
+article_urls = ["https://www.nytimes.com/2025/10/25/opinion/trump-white-house-demolition-ballroom.html",
+"https://www.washingtonpost.com/politics/2025/10/25/trump-white-house-ballroom-east-wing/",
+"https://abcnews.go.com/Politics/trump-white-house-ballroom-after-officials/story?id=126843455",
+"https://www.hindustantimes.com/world-news/us-news/trump-ballroom-to-be-named-after-charlie-kirk-buzz-rises-as-potus-gives-major-hint-about-white-house-east-wing-plans-101761421421616.html",
+"https://www.cbsnews.com/news/trump-ballroom-donors-white-house-stand-to-gain/",
+"https://www.theguardian.com/us-news/2025/oct/25/what-is-the-white-house-east-wing-and-why-has-it-been-torn-down-in-trumps-renovation-plans",
+"https://www.reuters.com/world/us/bulldozer-ballroom-trump-makes-his-mark-white-house-2025-10-25/",
+"https://www.foxnews.com/politics/trump-admin-accuses-hillary-clinton-stealing-white-house-furniture-former-first-lady-slams-ballroom-plan",
+"https://www.fox5dc.com/news/donald-trump-sued-east-wing-demolition",
+"https://www.bbc.com/news/live/cgmx8pwvgz0t"]
 
 def scrape_articles(article_urls):
     """
@@ -96,14 +106,16 @@ def filter_relevant_urls_by_summary(
 
     return relevant
 
-# Test the functions if run directly
+
 if __name__ == "__main__":
-    # Example usage with get_urls
-    from get_urls import get_urls
+    # Use the hardcoded URLs at the top of the file
+    target = "Trump plans White House East Wing renovation with new ballroom"
     
-    article_urls = get_urls('technology')  # Replace with your keyphrase
-    print(f"Found {len(article_urls)} URLs")
+    print(f"Checking {len(article_urls)} URLs for relevance...")
+    print(f"Target summary: {target}\n")
     
-    # Scrape articles and store in variable
-    articles = scrape_articles(article_urls)
-    print(f"Articles stored in variable: {len(articles)} items")
+    relevant = filter_relevant_urls_by_summary(target, article_urls, limit=4)
+    
+    print(f"\nFound {len(relevant)} relevant URLs:")
+    for i, url in enumerate(relevant, 1):
+        print(f"{i}. {url}")

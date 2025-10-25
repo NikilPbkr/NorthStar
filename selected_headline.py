@@ -18,6 +18,7 @@ def selected_headline(headline: str) -> str:
 	potential_urls= get_urls(keyphrase)
 	display_content = scrape_articles(potential_urls)
 	
+	
     #within scrape article:
     # iterate through list of urls
 	# fetch summaries and call check relevance to see how relevant they are to the original header
