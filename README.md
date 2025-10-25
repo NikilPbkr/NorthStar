@@ -29,9 +29,13 @@ Our goal is to empower.... write something cool here.
 NorthStar was built using a modern tech stack focused on rapid development and powerful analysis:
 
 **Frontend:** React [REPLACE ALL OF THESE] 
+
 **Backend:** Python (Flask)
+
 **AI / ML:** Google Gemini API  
+
 **Database:** Firestore [Not sure if we even need these last 2]
+
 **Hosting:** Vercel (Frontend) & Firebase Functions (Backend)
 
 We used the **Gemini API** to perform the core text analysis, prompting the model to:
