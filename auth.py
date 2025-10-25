@@ -1,4 +1,5 @@
 from requests.auth import AuthBase
+from newsapi.newsapi_auth import NewsApiAuth  # noqa
 
 
 class NewsApiAuth(AuthBase):

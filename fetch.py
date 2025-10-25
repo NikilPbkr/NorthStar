@@ -1,6 +1,7 @@
 from __future__ import unicode_literals
 
 import requests
+from newsapi.newsapi_client import NewsApiClient
 
 from newsapi import const
 from newsapi.newsapi_auth import NewsApiAuth
