@@ -23,7 +23,8 @@ def check_relevance(headline: str, summary: str, threshold: float = 0.7, *, mode
 	- Errors: returns False on unexpected parsing/model errors
 	"""
 	if not isinstance(headline, str) or not isinstance(summary, str):
-		raise TypeError("headline and summary must be strings")
+		# Always return a boolean; invalid inputs are treated as not relevant
+		return False
 	headline = headline.strip()
 	summary = summary.strip()
 	if not headline or not summary:

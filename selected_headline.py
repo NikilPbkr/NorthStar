@@ -2,6 +2,8 @@
 from typing import Optional
 
 from keyword_generator import generate_keywords_from_title
+from get_urls import get_urls
+from article_summary import scrape_articles
 
 
 def selected_headline(headline: str) -> str:

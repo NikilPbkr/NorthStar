@@ -1,4 +1,7 @@
+from typing import List
+
 from newspaper import Article
+from check_relevance import check_relevance
 
 
 def scrape_articles(article_urls):
@@ -37,6 +40,61 @@ def scrape_articles(article_urls):
     print(f"\nScraped {len(articles_data)} articles")
     return articles_data
 
+
+def _extract_summary_from_url(url: str) -> str:
+    """Return a short summary-like string for the article at url.
+
+    Prefers the page's meta description; falls back to the first part of the body text.
+    Returns an empty string on failure.
+    """
+    try:
+        article = Article(url)
+        article.download()
+        article.parse()
+        # Prefer meta_description; fallback to snippet of main text
+        summary = (article.meta_description or "").strip()
+        if not summary:
+            text = (article.text or "").strip()
+            summary = text[:500]  # simple fallback snippet
+        return summary or ""
+    except Exception:
+        return ""
+
+
+def filter_relevant_urls_by_summary(
+    target_summary: str,
+    article_urls: List[str],
+    *,
+    threshold: float = 0.7,
+    limit: int = 4,
+) -> List[str]:
+    """
+    Iterate candidate URLs, extract a brief summary for each, and use `check_relevance`
+    to decide if it's relevant to the given target_summary. Return up to `limit` URLs.
+
+    Args:
+        target_summary: The reference summary (e.g., of the selected article)
+        article_urls: Candidate article URLs to evaluate
+        threshold: Relevance threshold in [0,1] (score >= threshold => relevant)
+        limit: Maximum number of relevant URLs to return (default 4)
+
+    Returns:
+        List[str]: Up to `limit` URLs deemed relevant
+    """
+    relevant: List[str] = []
+    if not isinstance(target_summary, str) or not target_summary.strip():
+        return relevant
+
+    for url in article_urls:
+        if len(relevant) >= limit:
+            break
+        candidate_summary = _extract_summary_from_url(url)
+        if not candidate_summary:
+            continue
+        if check_relevance(target_summary, candidate_summary, threshold=threshold):
+            relevant.append(url)
+
+    return relevant
 
 # Test the functions if run directly
 if __name__ == "__main__":
