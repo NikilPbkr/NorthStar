@@ -19,7 +19,7 @@ const Chatbot = () => {
   return (
     <div className="bg-panel rounded-3xl p-8 h-[600px] flex flex-col shadow-xl">
       <h2 className="font-display text-4xl font-bold text-center mb-6">
-        Headline Analyzer
+        Hello Stargazer!
       </h2>
       
       <div className="flex-1 flex items-center justify-center mb-6">
