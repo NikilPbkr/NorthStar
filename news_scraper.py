@@ -140,7 +140,7 @@ def scrape_top_stories(category=None):
         if is_homepage:
             # Homepage uses <a class="title">...</a>
             print("Parsing homepage HTML structure (looking for 'a.title')...")
-            headline_tags = soup.find_all('a', class_='title', limit=5)
+            headline_tags = soup.find_all('a', class_='title', limit=15)
             
             if not headline_tags:
                 print("Could not find any 'a.title' tags on the homepage.")
@@ -154,7 +154,7 @@ def scrape_top_stories(category=None):
             # Category pages use <div class="na_t news_title" title="...">...</div>
             # This is based on the new HTML snippet provided.
             print("Parsing category page HTML structure (looking for 'div.na_t.news_title')...")
-            headline_tags = soup.find_all('div', class_='na_t news_title', limit=5)
+            headline_tags = soup.find_all('div', class_='na_t news_title', limit=15)
             
             if not headline_tags:
                 print("Could not find any 'div.na_t news_title' tags on the category page.")

@@ -113,7 +113,8 @@ def extract_urls(data):
 # ----------------------------------- MAIN ----------------------------------------
 
 def get_urls(keyphrase):
-    API_KEY = os.getenv("SHIRISH_API_KEY")
+    # Use NEWSAPI_KEY per project env convention
+    API_KEY = os.getenv("NEWSAPI_KEY")
 
     # Get the data with single call
     data = get_past_week_news(API_KEY, keyphrase)

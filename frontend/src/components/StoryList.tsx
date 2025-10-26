@@ -1,25 +1,42 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import ArticleModal from "./ArticleModal";
+import { useNavigate } from "react-router-dom";
 
-const stories = [
-  { id: 1, title: "Global Climate Summit Reaches Historic Agreement", source: "World News", author: "Jane Smith", date: "Jan 15, 2025" },
-  { id: 2, title: "Breakthrough in Quantum Computing Announced", source: "Tech Today", author: "John Doe", date: "Jan 14, 2025" },
-  { id: 3, title: "International Markets Rally on Economic Data", source: "Finance Daily", author: "Sarah Johnson", date: "Jan 14, 2025" },
-  { id: 4, title: "Space Agency Unveils Plans for Mars Mission", source: "Space News", author: "Mike Chen", date: "Jan 13, 2025" },
-  { id: 5, title: "New Study Reveals Benefits of Mediterranean Diet", source: "Health Watch", author: "Dr. Lisa Brown", date: "Jan 13, 2025" },
-  { id: 6, title: "Tech Giants Announce AI Safety Initiative", source: "Tech Today", author: "Alex Turner", date: "Jan 12, 2025" },
-  { id: 7, title: "Global Education Reform Gains Momentum", source: "Education Times", author: "Maria Garcia", date: "Jan 12, 2025" },
-  { id: 8, title: "Renewable Energy Surpasses Fossil Fuels", source: "Green Planet", author: "Tom Wilson", date: "Jan 11, 2025" },
-  { id: 9, title: "Medical Researchers Make Cancer Treatment Advance", source: "Health Watch", author: "Dr. Emily White", date: "Jan 11, 2025" },
-];
+type Story = { id: number; title: string; source?: string; author?: string; date?: string };
 
 const StoryList = () => {
   const [currentPage, setCurrentPage] = useState(0);
-  const [selectedArticle, setSelectedArticle] = useState<typeof stories[0] | null>(null);
+  const navigate = useNavigate();
+  const [stories, setStories] = useState<Story[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedArticle, setSelectedArticle] = useState<Story | null>(null);
   const storiesPerPage = 3;
-  const totalPages = Math.ceil(stories.length / storiesPerPage);
+  const totalPages = Math.max(1, Math.ceil(stories.length / storiesPerPage));
+
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchStories() {
+      try {
+        setLoading(true);
+        setError(null);
+  const res = await fetch("/api/stories?limit=15");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const titles: string[] = Array.isArray(data) ? data : data.stories;
+        const mapped: Story[] = (titles || []).map((t, i) => ({ id: i + 1, title: String(t || "") }));
+        if (!cancelled) setStories(mapped);
+      } catch (e: any) {
+        if (!cancelled) setError(e?.message || "Failed to load stories");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    fetchStories();
+    return () => { cancelled = true; };
+  }, []);
 
   const currentStories = stories.slice(
     currentPage * storiesPerPage,
@@ -46,6 +63,12 @@ const StoryList = () => {
       </h2>
       
       <div className="flex-1 flex flex-col justify-center space-y-8">
+        {loading && (
+          <div className="text-center text-muted-foreground">Loading top stories…</div>
+        )}
+        {error && !loading && (
+          <div className="text-center text-red-400">{error}</div>
+        )}
         <AnimatePresence mode="wait">
           <motion.div
             key={currentPage}
@@ -55,14 +78,14 @@ const StoryList = () => {
             transition={{ duration: 0.3 }}
             className="space-y-8"
           >
-            {currentStories.map((story, index) => (
+            {!loading && !error && currentStories.map((story, index) => (
               <motion.div
                 key={story.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.1 }}
                 className="group cursor-pointer"
-                onClick={() => setSelectedArticle(story)}
+                onClick={() => navigate(`/analysis?headline=${encodeURIComponent(story.title)}`)}
               >
                 <div className="flex items-start gap-4">
                   <span className="font-display text-5xl font-bold text-muted-foreground group-hover:text-accent transition-colors duration-300">
@@ -107,10 +130,7 @@ const StoryList = () => {
       </div>
       </div>
       
-      <ArticleModal 
-        article={selectedArticle} 
-        onClose={() => setSelectedArticle(null)} 
-      />
+      {/* Analysis opens in a new route; modal kept for potential reuse */}
     </>
   );
 };
