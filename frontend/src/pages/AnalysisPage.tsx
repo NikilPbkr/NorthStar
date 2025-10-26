@@ -115,7 +115,7 @@ const AnalysisPage = () => {
                     <>
                       <div className="prose prose-invert max-w-none">
                         <p className="text-lg leading-relaxed text-panel-foreground">
-                          {analysis.analysis.summary || "Summary not available"}
+                          {analysis.analysis.unbiased_summary || "Summary not available"}
                         </p>
                       </div>
                       
@@ -144,35 +144,73 @@ const AnalysisPage = () => {
                   ) : (
                     <>
                       <div className="mb-8">
-                        <h4 className="text-lg font-semibold mb-4">Overall Bias:</h4>
-                        <div className={`text-3xl font-bold text-center ${getBiasColor(analysis.analysis.overall_bias || 'unknown')}`}>
-                          {analysis.analysis.overall_bias || 'Unknown'}
+                        <div className="flex items-center justify-between mb-4">
+                          <h4 className="text-lg font-semibold">Individual Article Analysis:</h4>
+                          <span className="text-xs text-muted-foreground">← Scroll to view all sources →</span>
                         </div>
-                      </div>
-                      
-                      <div className="mb-8">
-                        <h4 className="text-lg font-semibold mb-4">Bias Breakdown:</h4>
-                        {analysis.analysis.bias_breakdown ? (
-                          <div className="space-y-4">
-                            {Object.entries(analysis.analysis.bias_breakdown).map(([source, percentage]) => (
-                              <div key={source} className="flex items-center justify-between">
-                                <span className="text-sm font-medium">{source}</span>
-                                <div className="flex items-center gap-2">
-                                  <div className="w-32 bg-muted rounded-full h-2">
-                                    <div
-                                      className="bg-accent h-2 rounded-full transition-all duration-500"
-                                      style={{ width: `${percentage}%` }}
-                                    />
+                        {analysis.analysis.individual_reports ? (
+                          <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-200 hover:scrollbar-thumb-gray-500">
+                            <div className="flex gap-4 pb-4" style={{ minWidth: 'max-content' }}>
+                              {analysis.analysis.individual_reports.map((report, index) => (
+                                <div key={index} className="border border-border rounded-lg p-4 min-w-[300px] max-w-[300px] flex-shrink-0">
+                                  <div className="flex items-center justify-between mb-3">
+                                    <span className="text-sm font-medium text-muted-foreground">
+                                      Source {index + 1}
+                                    </span>
+                                    <span className="text-sm font-medium">
+                                      {report.bias_score > 0 ? '+' : ''}{report.bias_score.toFixed(1)}
+                                    </span>
                                   </div>
-                                  <span className="text-sm font-medium w-12 text-right">
-                                    {percentage}%
-                                  </span>
+                                  
+                                  {/* Visual Bias Bar */}
+                                  <div className="mb-4">
+                                    <div className="w-full bg-gray-200 rounded-full h-3 relative overflow-hidden">
+                                      {/* Center line */}
+                                      <div className="absolute top-0 left-1/2 w-0.5 h-full bg-gray-400 transform -translate-x-1/2 z-10" />
+                                      
+                                      {/* Bias fill bar */}
+                                      {Math.abs(report.bias_score) > 0 && (
+                                        <div 
+                                          className={`h-full transition-all duration-500 ${
+                                            report.bias_score < -0.3 ? 'bg-blue-500' :
+                                            report.bias_score > 0.3 ? 'bg-red-500' :
+                                            'bg-green-500'
+                                          }`}
+                                          style={{ 
+                                            width: `${Math.abs(report.bias_score) * 50}%`,
+                                            marginLeft: report.bias_score < 0 
+                                              ? `${50 - Math.abs(report.bias_score) * 50}%` 
+                                              : '50%'
+                                          }}
+                                        />
+                                      )}
+                                    </div>
+                                    <div className="flex justify-between text-xs text-muted-foreground mt-1">
+                                      <span>Left</span>
+                                      <span>Center</span>
+                                      <span>Right</span>
+                                    </div>
+                                  </div>
+                                  
+                                  <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+                                    {report.justification}
+                                  </p>
+                                  <div>
+                                    <a 
+                                      href={report.url} 
+                                      target="_blank" 
+                                      rel="noopener noreferrer"
+                                      className="text-xs text-accent hover:underline truncate block"
+                                    >
+                                      {report.url}
+                                    </a>
+                                  </div>
                                 </div>
-                              </div>
-                            ))}
+                              ))}
+                            </div>
                           </div>
                         ) : (
-                          <p className="text-muted-foreground">Bias breakdown not available</p>
+                          <p className="text-muted-foreground">Bias analysis not available</p>
                         )}
                       </div>
                     </>

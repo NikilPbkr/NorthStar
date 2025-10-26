@@ -3,8 +3,8 @@ from flask_cors import CORS
 import os
 from dotenv import load_dotenv
 from news_scraper import scrape_top_stories
-from bias_analyzer import analyze_urls
-from article_summary import scrape_articles, filter_relevant_urls_by_summary
+from bias_analyzer import analyze_bias, summarize_consistent_facts, scrape_articles
+from article_summary import filter_relevant_urls_by_summary
 from keyword_generator import generate_keywords_from_title
 from get_urls import get_urls
 from selected_headline import selected_headline
@@ -198,8 +198,38 @@ def analyze_headline():
         # 3. Filter relevant URLs
         relevant_urls = filter_relevant_urls_by_summary(headline, urls, limit=4)
         
-        # 4. Analyze bias
-        analysis_result = analyze_urls(relevant_urls)
+        # 4. Scrape article content
+        articles_content = scrape_articles(relevant_urls)
+        
+        if not articles_content:
+            return jsonify({
+                "headline": headline,
+                "keywords": keywords,
+                "urls": relevant_urls,
+                "analysis": {"error": "Could not scrape any articles"},
+                "timestamp": datetime.now().isoformat()
+            })
+        
+        # 5. Analyze bias
+        bias_report = analyze_bias(articles_content)
+        
+        # 6. Generate unbiased summary
+        unbiased_summary = summarize_consistent_facts(articles_content, bias_report)
+        
+        # 7. Format the analysis result
+        analysis_result = {
+            "unbiased_summary": unbiased_summary,
+            "bias_breakdown": bias_report,
+            "individual_reports": [
+                {
+                    "url": url,
+                    "bias_score": report.get('bias_score', 0.0),
+                    "bias_label": "Left" if report.get('bias_score', 0) < -0.3 else "Right" if report.get('bias_score', 0) > 0.3 else "Center",
+                    "justification": report.get('reasoning', 'No analysis available')
+                }
+                for url, report in zip(relevant_urls, bias_report.values())
+            ]
+        }
         
         return jsonify({
             "headline": headline,
@@ -212,7 +242,7 @@ def analyze_headline():
         return jsonify({"error": str(e)}), 500
 
 @app.route('/api/analyze', methods=['POST'])
-def analyze_bias():
+def analyze_bias_endpoint():
     """Analyze bias in articles"""
     try:
         data = request.get_json()

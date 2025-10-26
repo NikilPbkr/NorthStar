@@ -1,253 +1,316 @@
 import os
-import requests
-from bs4 import BeautifulSoup
-from typing import List, Dict, Any
+from newspaper import Article
+from article_summary import filter_relevant_urls_by_summary
 
-from dotenv import load_dotenv
-from langchain_core.prompts import ChatPromptTemplate
+# --- New Imports for LangChain and OpenAI ---
+from pydantic import BaseModel, Field
 from langchain_openai import ChatOpenAI
-from langchain_core.output_parsers import StrOutputParser
-from pydantic import BaseModel, Field, validator
-from langchain_core.output_parsers import PydanticOutputParser
+from langchain_core.prompts import ChatPromptTemplate  # <-- This line was changed
+# ------------------------------------------
 
-# --- Load Environment Variables ---
-# Make sure your OPENAI_API_KEY is in your .env file
-load_dotenv()
 
-# --- 1. Define the Structured Output for Bias ---
-# We want more than a string, so we'll use a Pydantic parser.
-# This forces the LLM to return JSON in this exact format.
-class BiasReport(BaseModel):
-    bias_label: str = Field(description="A concise bias label (e.g., 'Strongly Left', 'Center', 'Right-Leaning')")
-    score: float = Field(description="A numerical bias score from -1.0 (Strongly Left) to 1.0 (Strongly Right)")
-    justification: str = Field(description="A brief explanation for the score, citing specific language or omissions.")
+# For testing purposes, remove after
+article_urls = ["https://www.nytimes.com/2025/10/25/opinion/trump-white-house-demolition-ballroom.html",
+"https://www.washingtonpost.com/politics/2025/10/25/trump-white-house-ballroom-east-wing/",
+"https://abcnews.go.com/Politics/trump-white-house-ballroom-after-officials/story?id=126843455",
+"https://www.hindustantimes.com/world-news/us-news/trump-ballroom-to-be-named-after-charlie-kirk-buzz-rises-as-potus-gives-major-hint-about-white-house-east-wing-plans-101761421421616.html",
+"https://www.cbsnews.com/news/trump-ballroom-donors-white-house-stand-to-gain/",
+"https://www.theguardian.com/us-news/2025/oct/25/what-is-the-white-house-east-wing-and-why-has-it-been-torn-down-in-trumps-renovation-plans",
+"https://www.reuters.com/world/us/bulldozer-ballroom-trump-makes-his-mark-white-house-2025-10-25/",
+"https://www.foxnews.com/politics/trump-admin-accuses-hillary-clinton-stealing-white-house-furniture-former-first-lady-slams-ballroom-plan",
+"https://www.fox5dc.com/news/donald-trump-sued-east-wing-demolition",
+"https://www.bbc.com/news/live/cgmx8pwvgz0t"]
 
-    @validator('score')
-    def score_must_be_in_range(cls, v):
-        if not -1.0 <= v <= 1.0:
-            raise ValueError('Score must be between -1.0 and 1.0')
-        return v
 
-# --- 2. Article Scraping (Helper Function) ---
-# This is a simple scraper to get text from a URL.
-# NOTE: This is a basic scraper and will fail on complex, JS-heavy sites.
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64 x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36'
-}
+# --- Pydantic Model for Structured Output ---
 
-def _scrape_article_content(url: str) -> str | None:
+class BiasAnalysis(BaseModel):
     """
-    Fetches and extracts the main text content (from <p> tags) of a given URL.
+    A structured representation of a political bias analysis for an article.
     """
-    try:
-        response = requests.get(url, headers=HEADERS, timeout=10)
-        response.raise_for_status()
-        
-        soup = BeautifulSoup(response.text, 'html.parser')
-        
-        # A common heuristic: join all paragraph text.
-        # This is not perfect but works for many simple news sites.
-        paragraphs = soup.find_all('p')
-        if not paragraphs:
-            print(f"Warning: No <p> tags found for {url}. Scraping failed.")
-            return None
-            
-        article_text = " ".join([p.get_text(strip=True) for p in paragraphs])
-        
-        # A quick filter for error pages or consent popups
-        if len(article_text) < 500:
-            print(f"Warning: Scraped text for {url} is very short. May be an error page.")
-            return None
-            
-        return article_text
-    except requests.exceptions.RequestException as e:
-        print(f"Error scraping {url}: {e}")
-        return None
+    bias_score: float = Field(
+        ..., 
+        description="Political bias score from -1.0 (strongly left-leaning) to +1.0 (strongly right-leaning). 0.0 is neutral."
+    )
+    reasoning: str = Field(
+        ..., 
+        description="A brief explanation for the assigned bias score, citing specific word choices, framing, or omissions from the article."
+    )
 
-# --- 3. LangChain Setup ---
+# --- NEW: Pydantic Model for Unbiased Summary ---
+class UnbiasedSummary(BaseModel):
+    """A structured, unbiased summary of an event, based on consistent facts."""
+    summary: str = Field(
+        ...,
+        description="A neutral summary containing only facts that are consistently reported across multiple articles."
+    )
 
-# Initialize the LLM
-# We use temperature=0.0 for analytical, deterministic tasks.
-# Using a powerful model like gpt-4o is recommended for this complex task.
-llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=0.0)
+# --- Bias Analysis Function ---
 
-# --- Chain 1: Individual Article Bias Analyzer ---
-bias_parser = PydanticOutputParser(pydantic_object=BiasReport)
-
-bias_prompt_template = """
-You are an expert, impartial news bias analyzer. Your task is to analyze the
-following news article and provide a neutral, objective assessment of its bias.
-
-Focus on:
-- **Loaded Language:** Use of emotionally charged words.
-- **Framing:** How the story is presented.
-- **Omissions:** What key facts or perspectives are missing?
-- **Source Sourcing:** How are sources (e.t., "an expert" vs. "a far-right critic") described?
-
-{format_instructions}
-
---- Article Content ---
-{article_text}
---- End of Article ---
-"""
-
-bias_prompt = ChatPromptTemplate.from_template(
-    bias_prompt_template,
-    partial_variables={"format_instructions": bias_parser.get_format_instructions()}
-)
-
-# This chain will take text and output a BiasReport object
-bias_analysis_chain = bias_prompt | llm | bias_parser
-
-# --- Chain 2: Cross-Referencer and Unbiased Summarizer ---
-summary_prompt_template = """
-You are a master investigative journalist and editor. Your job is to create a single,
-unbiased, and factual summary from multiple, potentially biased sources.
-
-I will provide {num_articles} different articles about the same event.
-
-Your tasks are:
-1.  Read all articles to understand the core event.
-2.  Identify the key facts that are consistent across *all* or *most* articles.
-3.  Identify claims, facts, or narratives that are unique to only one or two sources.
-4.  Synthesize ONLY the consistent, cross-verified facts into a single, neutral summary.
-5.  Do NOT include opinions, speculation, or emotionally loaded language from the sources.
-6.  The summary should be concise and easy to read.
-
---- Articles ---
-{formatted_articles}
---- End of Articles ---
-
-Provide your final, unbiased summary below:
-"""
-
-summary_prompt = ChatPromptTemplate.from_template(summary_prompt_template)
-
-# This chain will take the formatted text and output a simple string
-unbiased_summary_chain = summary_prompt | llm | StrOutputParser()
-
-
-# --- 4. Main Function (to be called by your Flask API) ---
-
-def analyze_urls(urls: List[str]) -> Dict[str, Any]:
+def analyze_bias(articles_content: dict) -> dict:
     """
-    Main function to scrape, analyze, and summarize a list of article URLs.
-    
+    Analyzes a dictionary of article content for political bias using an OpenAI model.
+
     Args:
-        urls: A list of 4 (or more) URLs to analyze.
-        
+        articles_content: A dictionary in the format {title: content}
+
     Returns:
-        A dictionary containing the final summary and individual reports.
+        A dictionary in the format {title: {'bias_score': float, 'reasoning': str}}
     """
-    print(f"Starting analysis for {len(urls)} URLs...")
     
-    individual_reports = []
-    article_texts = []
-    scraped_urls = []
+    # Check for OpenAI API Key
+    if not os.getenv("OPENAI_API_KEY"):
+        print("="*50)
+        print("ERROR: OPENAI_API_KEY environment variable not set.")
+        print("Please set your OpenAI API key to run the bias analysis.")
+        print("In your terminal, run: export OPENAI_API_KEY='your_key_here'")
+        print("="*50)
+        return {} # Return empty dict if no key
 
-    # --- Step 1 & 2: Scrape and Analyze Each Article ---
-    for url in urls:
-        print(f"Scraping: {url}")
-        text = _scrape_article_content(url)
-        
-        if text:
-            print(f"Analyzing: {url} (Text length: {len(text)})")
-            try:
-                # Run the first chain
-                report = bias_analysis_chain.invoke({"article_text": text})
-                
-                # Store results
-                report_dict = report.dict()
-                report_dict['url'] = url # Add the URL to the report
-                individual_reports.append(report_dict)
-                article_texts.append(text)
-                scraped_urls.append(url)
-                print(f"Success for {url}. Score: {report.score}")
-            except Exception as e:
-                print(f"Error analyzing {url} with LLM: {e}")
-        else:
-            print(f"Skipping {url} due to scraping failure.")
-            
-    # --- Step 3: Cross-Reference and Summarize ---
-    if not article_texts:
-        print("No articles could be scraped. Aborting summary.")
-        return {"error": "Could not scrape or analyze any of the provided articles."}
-
-    print(f"Creating final summary from {len(article_texts)} successfully scraped articles.")
-    
-    # Format the articles for the final prompt
-    formatted_articles = ""
-    for i, text in enumerate(article_texts):
-        formatted_articles += f"--- Article {i+1} (from {scraped_urls[i]}) ---\n{text}\n\n"
-        
     try:
-        # Run the second chain
-        summary = unbiased_summary_chain.invoke({
-            "num_articles": len(article_texts),
-            "formatted_articles": formatted_articles
-        })
-        
-        print("Successfully generated summary.")
-        
-        # Return the final, combined result
-        return {
-            "unbiased_summary": summary,
-            "individual_reports": individual_reports
-        }
+        # Initialize the model. We use a low temperature for more consistent, analytical results.
+        model = ChatOpenAI(model="gpt-3.5-turbo", temperature=0)
+        # Bind the model to our Pydantic structure
+        structured_llm = model.with_structured_output(BiasAnalysis)
     except Exception as e:
-        print(f"Error generating final summary: {e}")
-        return {"error": f"Failed to generate final summary: {e}"}
+        print(f"Error initializing OpenAI model: {e}")
+        print("Please ensure your API key is valid and has credit.")
+        return {}
 
-# --- Example of how to run this file ---
-if __name__ == "__main__":
-    print("--- NorthStar Bias Analyzer (Terminal Mode) ---")
-    print("Enter at least 2 article URLs on the same topic to analyze.")
-    print("Press [Enter] with no URL to finish and start analysis.")
+    # Define the prompt template
+    system_prompt = """You are an expert, non-partisan political analyst. 
+    Your task is to analyze the provided article for political bias.
+    Report your analysis using the specified JSON format.
+    The bias score must be on a scale from -1.0 (strongly left-leaning) to +1.0 (strongly right-leaning).
+    A score of 0.0 represents a neutral, objective viewpoint.
+    Base your reasoning *only* on the text of the article provided. Focus on word choice, framing of events, sources cited, and what information is included or omitted."""
+
+    human_prompt = """Please analyze the following article:
+
+    Title: {title}
+    Content: {content}"""
+
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", system_prompt),
+        ("human", human_prompt)
+    ])
+
+    # Create the chain
+    chain = prompt | structured_llm
+
+    results = {}
+    print("\nDEBUG: Analyzing article bias...\n")
+
+    for title, content in articles_content.items():
+        # Truncate very long articles to avoid hitting token limits
+        # gpt-3.5-turbo's context is ~16k tokens, so ~15k chars is very safe
+        max_len = 15000
+        if len(content) > max_len:
+            print(f"Warning: Article '{title}' is very long. Truncating content for analysis.")
+            content_to_analyze = content[:max_len]
+        else:
+            content_to_analyze = content
+
+        if not content_to_analyze.strip():
+            print(f"Skipping article '{title}' due to empty content.")
+            results[title] = {"bias_score": None, "reasoning": "Skipped: Article content was empty."}
+            continue
+
+        try:
+            print(f"Analyzing: {title}")
+            # Invoke the chain with the article content
+            analysis = chain.invoke({
+                "title": title,
+                "content": content_to_analyze
+            })
+            
+            # Store the structured result
+            results[title] = {
+                "bias_score": analysis.bias_score,
+                "reasoning": analysis.reasoning
+            }
+            print(f"  -> Result for {title}: Score {analysis.bias_score}")
+        
+        except Exception as e:
+            print(f"Error analyzing article '{title}': {e}")
+            results[title] = {"bias_score": None, "reasoning": f"Analysis failed: {e}"}
+
+    return results
+
+
+# --- NEW: Unbiased Summary Function ---
+
+def summarize_consistent_facts(articles_content: dict, bias_report: dict) -> str:
+    """
+    Synthesizes an unbiased summary based on facts consistent across articles,
+    using bias scores to weigh information.
+
+    Args:
+        articles_content: A dictionary in the format {title: content}
+        bias_report: The dictionary output from analyze_bias()
+
+    Returns:
+        A string containing the unbiased summary, or an error message.
+    """
     
-    urls = []
-    while True:
-        url = input(f"Article URL {len(urls) + 1}: ").strip()
-        if not url:
-            break
-        urls.append(url)
+    # 1. API Key Check
+    if not os.getenv("OPENAI_API_KEY"):
+        # No need to print the big error message again if analyze_bias already did
+        if not bias_report: # Check if the bias report is empty (i.e., analyze_bias failed)
+             print("="*50)
+             print("ERROR: OPENAI_API_KEY environment variable not set.")
+             print("="*50)
+        return "Error: API key not set. Cannot generate summary."
+
+    # 2. Model Init
+    try:
+        model = ChatOpenAI(model="gpt-3.5-turbo", temperature=0)
+        structured_llm = model.with_structured_output(UnbiasedSummary)
+    except Exception as e:
+        print(f"Error initializing OpenAI model for summary: {e}")
+        return f"Error initializing model: {e}"
+
+    # 3. Format Articles for a single prompt
+    # We need to combine all articles, but be mindful of the token limit.
+    total_max_chars = 30000  # A safe *total* char limit for all combined content
+    num_articles = len(articles_content)
+    
+    if num_articles == 0:
+        return "No article content provided to summarize."
+
+    # Divide the total character limit among the articles
+    chars_per_article = total_max_chars // num_articles
+
+    formatted_articles = ""
+    for i, (title, content) in enumerate(articles_content.items()):
         
-    if len(urls) < 2:
-        print("Analysis cancelled. You must provide at least two URLs.")
+        # --- MODIFICATION: Get bias info for this article ---
+        bias_info = bias_report.get(title, {})
+        score = bias_info.get('bias_score', 'N/A')
+        reasoning = bias_info.get('reasoning', 'No analysis available.')
+        # --- END MODIFICATION ---
+
+        truncated_content = content
+        if len(content) > chars_per_article:
+            truncated_content = content[:chars_per_article] + "\n... (article truncated)"
+        
+        formatted_articles += f"Article {i+1}: {title}\n"
+        
+        # --- MODIFICATION: Add bias info to the prompt ---
+        formatted_articles += f"  BIAS ANALYSIS: Score={score} (from -1.0 Left to +1.0 Right)\n"
+        formatted_articles += f"  BIAS REASONING: {reasoning}\n"
+        # --- END MODIFICATION ---
+
+        formatted_articles += "---\n"
+        formatted_articles += f"{truncated_content}\n"
+        formatted_articles += "---\n\n"
+
+    # 4. Prompt Template
+    # --- MODIFICATION: Updated system prompt ---
+    system_prompt = """You are an expert, non-partisan news editor. 
+    Your job is to read multiple articles on the same topic, each provided with a pre-computed political bias score.
+    Your task is to synthesize an unbiased summary.
+    Your summary MUST only contain facts that are reported consistently across the different articles.
+    
+    CRITICAL INSTRUCTION: Use the provided bias scores to weigh the information.
+    - Facts reported in articles with a bias score close to 0.0 (neutral) are more reliable.
+    - Be highly skeptical of claims or "facts" that *only* appear in articles with a high bias score (e.g., > 0.7 or < -0.7).
+    
+    Do not include opinions, speculation, or information that only appears in one highly biased source.
+    Focus on the core event: *what* happened, *where*, *when*, and *who* was involved.
+    
+    LANGUAGE INSTRUCTION: Your summary must be written in a concise, objective, and neutral tone.
+    - AVOID using emotionally charged words, loaded language, or verbs that imply judgment (e.g., "demolished", "slammed", "revealed").
+    - STICK to simple, descriptive language (e.g., "removed", "criticized", "stated")."""
+    # --- END MODIFICATION ---
+
+    human_prompt = "Please synthesize an unbiased, factual summary based *only* on the consistent information found in the following articles:\n\n{formatted_articles}"
+
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", system_prompt),
+        ("human", human_prompt)
+    ])
+
+    # 5. Chain & Invoke
+    chain = prompt | structured_llm
+    print("\nDEBUG: Generating unbiased summary...\n")
+    try:
+        analysis = chain.invoke({"formatted_articles": formatted_articles})
+        return analysis.summary
+    except Exception as e:
+        print(f"Error generating summary: {e}")
+        return f"Summary generation failed: {e}"
+
+
+# --- Your Original Scrape Function (Corrected) ---
+
+def scrape_articles(urls):
+    scraped_content = {}
+    print("DEBUG: Scraping articles...\n")
+    for url in urls:
+        try:
+            article = Article(url)
+            article.download()
+            article.parse()
+            
+            # --- FIX ---
+            # Use dictionary assignment, not .append()
+            scraped_content[article.title] = article.text
+            # -----------
+
+            print(f"Scraped article from {url} with title: {article.title}\n")
+        except Exception as e:
+            print(f"Failed to scrape {url}: {e}\n")
+
+    return scraped_content
+
+
+if __name__ == "__main__":
+
+    # --- IMPORTANT ---
+    # Set your OpenAI API key as an environment variable before running this script.
+    # In your terminal (Linux/macOS): export OPENAI_API_KEY='your_key_here'
+    # In PowerShell (Windows): $env:OPENAI_API_KEY='your_key_here'
+    # -----------------
+
+    target = "Trump's White House East Wing Demolition Sparks Debate"
+    filtered_urls = filter_relevant_urls_by_summary(target, article_urls, limit=4)
+    
+    content = scrape_articles(filtered_urls)
+    
+    # Check if scraping yielded any content
+    if content:
+        print(f"\nSuccessfully scraped {len(content)} articles.")
+        
+        # --- Run the bias analysis ---
+        bias_report = analyze_bias(content)
+        
+        print("\n" + "="*25)
+        print("  BIAS ANALYSIS REPORT")
+        print("="*25)
+        
+        for title, analysis in bias_report.items():
+            print(f"\nArticle: {title}")
+            print(f"  Score: {analysis.get('bias_score', 'N/A')} (Left: -1.0, Neutral: 0.0, Right: +1.0)")
+            print(f"  Reasoning: {analysis.get('reasoning', 'No analysis available.')}")
+        
+        print("\n" + "="*25)
+        print("  END OF BIAS REPORT")
+        print("="*25)
+        
+        # --- NEW: Generate the unbiased summary ---
+        print("\n" + "="*25)
+        print("  UNBIASED SUMMARY")
+        print("="*25)
+        
+        # Generate the summary
+        summary = summarize_consistent_facts(content, bias_report) # <-- MODIFIED
+        print(summary)
+        
+        print("\n" + "="*25)
+        print("  END OF SUMMARY")
+        print("="*25)
+        # --- END NEW ---
+    
     else:
-        print(f"\n--- Analyzing {len(urls)} URLs... ---")
-        # Run the main analysis function
-        results = analyze_urls(urls)
-        
-        # --- Pretty-print the results ---
-        
-        print("\n" + "="*50)
-        print("    UNBIASED SUMMARY")
-        print("="*50)
-        if "unbiased_summary" in results:
-            # Print the summary with wrapped text for readability
-            from textwrap import wrap
-            summary_lines = wrap(results["unbiased_summary"], 80)
-            for line in summary_lines:
-                print(line)
-        else:
-            print(f"Error: {results.get('error', 'Could not generate summary.')}")
-
-        print("\n" + "="*50)
-        print("    INDIVIDUAL ARTICLE BIAS REPORTS")
-        print("="*50)
-        if "individual_reports" in results and results["individual_reports"]:
-            for report in results["individual_reports"]:
-                print(f"\n--- Report for: {report['url']} ---")
-                print(f"    Bias:  {report['bias_label']} (Score: {report['score']})")
-                
-                # Wrap justification text
-                from textwrap import wrap
-                justification_lines = wrap(report['justification'], 75)
-                print(f"    Justification: {justification_lines[0]}")
-                for line in justification_lines[1:]:
-                    print(f"                   {line}")
-        else:
-             print("No individual reports were generated.")
-        
-        print("\n--- Analysis Complete ---")
-
+        print("No relevant articles were scraped. Exiting.")
