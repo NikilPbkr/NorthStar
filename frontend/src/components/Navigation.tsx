@@ -1,10 +1,9 @@
-import { motion } from "framer-motion";
 import { useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 
 const categories = [
-  "WORLD",
   "SCIENCE",
-  "SPORTS",
+  "SPORTS", 
   "U.S.",
   "TECH",
   "ENTERTAINMENT",
@@ -14,8 +13,17 @@ const categories = [
 ];
 
 const Navigation = () => {
-  const [activeCategory, setActiveCategory] = useState("WORLD");
+  const navigate = useNavigate();
+  const location = useLocation();
   const [isHovered, setIsHovered] = useState(false);
+
+  const handleCategoryClick = (category: string) => {
+    navigate(`/category/${category.toLowerCase()}`);
+  };
+
+  const isActiveCategory = (category: string) => {
+    return location.pathname === `/category/${category.toLowerCase()}`;
+  };
 
   return (
     <nav 
@@ -30,23 +38,21 @@ const Navigation = () => {
         style={{ scrollbarColor: isHovered ? 'hsl(var(--muted-foreground)) transparent' : 'transparent transparent' }}
       >
         {categories.map((category) => (
-          <motion.button
+          <button
             key={category}
-            onClick={() => setActiveCategory(category)}
+            onClick={() => handleCategoryClick(category)}
             className={`
               px-8 py-3 rounded-full text-sm font-medium tracking-wider whitespace-nowrap
               transition-all duration-300
               ${
-                activeCategory === category
+                isActiveCategory(category)
                   ? "bg-secondary text-secondary-foreground"
                   : "bg-muted/50 text-muted-foreground hover:bg-secondary/70 hover:text-secondary-foreground"
               }
             `}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
           >
             {category}
-          </motion.button>
+          </button>
         ))}
       </div>
     </nav>

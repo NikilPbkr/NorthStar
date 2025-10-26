@@ -69,7 +69,7 @@ def _scrape_article_content(url: str) -> str | None:
 # Initialize the LLM
 # We use temperature=0.0 for analytical, deterministic tasks.
 # Using a powerful model like gpt-4o is recommended for this complex task.
-llm = ChatOpenAI(model="gpt-4o", temperature=0.0)
+llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=0.0)
 
 # --- Chain 1: Individual Article Bias Analyzer ---
 bias_parser = PydanticOutputParser(pydantic_object=BiasReport)
