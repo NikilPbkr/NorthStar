@@ -1,2 +1,5 @@
 .env
 node_modules/
+backend.log
+.DS_Store
+__pycache__/

@@ -3,6 +3,8 @@
 
 A news bias analysis tool built for **Hack OHI/O**.
 
+Built for **Hack OHI/O 2025** by [Nikil Prabhakar](https://github.com/NikilPbkr), [nihatalele](https://github.com/nihatalele), [aanyat22](https://github.com/aanyat22), and [shirishp16](https://github.com/shirishp16). This is a standalone copy of the team project; the original remains at https://github.com/nihatalele/NorthStar.
+
 ---
 
 ## 1. The Problem
@@ -66,7 +68,7 @@ NorthStar was built using a modern tech stack focused on rapid development and p
 
 **1. Clone the repository:**
 ```bash
-git clone https://github.com/yourusername/NorthStar.git
+git clone https://github.com/NikilPbkr/NorthStar.git
 cd NorthStar
 ```
 
